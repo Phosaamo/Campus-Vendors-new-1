@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Orders — Campus Vendors</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html" class="nav-logo">campus<span>vendors</span> 🎒</a>
+    <div class="nav-links">
+      <a href="index.html">← Back to listings</a>
+    </div>
+  </nav>
+
+  <main class="orders-main">
+    <div class="seller-header">
+      <h1>My Orders 🛒</h1>
+      <p>Track your orders and contact sellers</p>
+    </div>
+
+    <div id="orders-list">
+      <div class="loading-msg">Enter your WhatsApp number to find your orders ⏳</div>
+    </div>
+
+    <div class="form-card" style="margin-top:24px">
+      <h2>🔍 Find my orders</h2>
+      <div class="form-group">
+        <label>Your WhatsApp number</label>
+        <input type="text" id="buyer-wa" placeholder="0812345678"/>
+      </div>
+      <button class="btn-primary" onclick="findOrders()">Find My Orders</button>
+    </div>
+  </main>
+
+  <script src="supabase.js"></script>
+  <script>
+    async function findOrders() {
+      const wa = document.getElementById('buyer-wa').value.trim();
+      if (!wa) return;
+
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*, listings(title, price, category, profiles(full_name, whatsapp))')
+        .eq('buyer_whatsapp', wa)
+        .order('created_at', { ascending: false });
+
+      const container = document.getElementById('orders-list');
+      if (error || !data?.length) {
+        container.innerHTML = '<div class="empty-msg">No orders found for that number 🤔</div>';
+        return;
+      }
+
+      container.innerHTML = data.map(o => {
+        const sellerWA = (o.listings?.profiles?.whatsapp || '').replace(/^0/, '');
+        const msg = encodeURIComponent(`Hi! I'm ${o.buyer_name} — I placed a deposit order for "${o.listings?.title}". Let's arrange collection!`);
+        return `
+          <div class="order-card">
+            <div class="order-info">
+              <h3>${o.listings?.title || 'Item'}</h3>
+              <p>by ${o.listings?.profiles?.full_name || 'Seller'} · Deposit paid: R${o.deposit_paid}</p>
+              <p style="margin-top:6px">
+                <a href="https://wa.me/27${sellerWA}?text=${msg}" target="_blank"
+                   style="color:#ff5c5c;font-weight:800;font-size:13px;">
+                  📱 WhatsApp seller to arrange collection →
+                </a>
+              </p>
+            </div>
+            <div class="order-status ${o.status === 'confirmed' ? 'confirmed' : ''}">
+              ${o.status === 'confirmed' ? '✅ Confirmed' : '⏳ Pending'}
+            </div>
+          </div>`;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
